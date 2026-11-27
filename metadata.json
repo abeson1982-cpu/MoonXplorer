@@ -1,0 +1,6 @@
+{
+  "name": "MoonXplorer",
+  "description": "Explore the Moon. Discover the Unknown. An interactive lunar exploration platform featuring a 3D Moon, chronological timeline, scientific discoveries, archival gallery, quizzes, mini-games, and LUNA AI voice assistant.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
