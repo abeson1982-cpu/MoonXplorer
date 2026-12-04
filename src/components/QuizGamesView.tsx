@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  ArrowRight,
   CheckCircle2,
   Compass,
   HelpCircle,
@@ -14,13 +15,14 @@ import {
   MISSION_CHALLENGE_STAGES,
   QUIZ_QUESTIONS,
 } from "../data/lunarData";
-import type { QuizDifficulty } from "../types";
+import type { QuizDifficulty, SectionId } from "../types";
 import { ResilientImage } from "./ScientificVisuals";
 
 interface QuizGamesViewProps {
   completedGames: string[];
   onRecordQuiz: (difficulty: QuizDifficulty, score: number, total: number) => void;
   onCompleteGame: (gameId: string) => void;
+  onNavigate?: (section: SectionId) => void;
 }
 
 type ModeTab = "quiz" | "mission" | "memory" | "identify";
@@ -55,10 +57,38 @@ function buildShuffledMemoryDeck(): MemoryTile[] {
   return tiles;
 }
 
+const LunarFlightProgress: React.FC<{ progress: number; label: string }> = ({
+  progress,
+  label,
+}) => {
+  const clamped = Math.max(0, Math.min(1, progress));
+  const craftX = 36 + clamped * 228;
+  const craftY = 26 - Math.sin(clamped * Math.PI) * 14;
+
+  return (
+    <div className="rounded-2xl bg-slate-900 px-4 py-2.5 border border-slate-800">
+      <svg viewBox="0 0 300 36" className="w-full h-9" aria-label={label}>
+        <circle cx="24" cy="24" r="8" fill="#2563eb" stroke="#93c5fd" strokeWidth="1" />
+        <circle cx="276" cy="24" r="7" fill="#e2e8f0" stroke="#ffffff" strokeWidth="1" />
+        <path
+          d="M 32,24 Q 150,2 268,24"
+          fill="none"
+          stroke="rgba(125,211,252,0.35)"
+          strokeWidth="1.5"
+          strokeDasharray="4 4"
+        />
+        <circle cx={craftX} cy={craftY} r="4.5" fill="#38bdf8" />
+        <circle cx={craftX} cy={craftY} r="8" fill="none" stroke="#7dd3fc" strokeOpacity="0.45" />
+      </svg>
+    </div>
+  );
+};
+
 export const QuizGamesView: React.FC<QuizGamesViewProps> = ({
   completedGames,
   onRecordQuiz,
   onCompleteGame,
+  onNavigate,
 }) => {
   const [activeTab, setActiveTab] = useState<ModeTab>("quiz");
 
@@ -85,8 +115,7 @@ export const QuizGamesView: React.FC<QuizGamesViewProps> = ({
   const handleAnswerQuiz = (optionIdx: number) => {
     if (selectedOption !== null) return;
     setSelectedOption(optionIdx);
-    const isCorrect = optionIdx === currentQuestion.correctIndex;
-    if (isCorrect) {
+    if (optionIdx === currentQuestion.correctIndex) {
       setQuizScore((prev) => prev + 1);
     }
   };
@@ -231,582 +260,634 @@ export const QuizGamesView: React.FC<QuizGamesViewProps> = ({
   }, [matchedPairIds.length, onCompleteGame]);
 
   return (
-    <section className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 pb-24 space-y-8">
-      <div className="space-y-3 max-w-3xl">
-        <div className="text-xs font-mono-tabular uppercase tracking-widest text-sky-400">
-          Section 04 · Interactive Assessment &amp; Mini-Games
-        </div>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-white [text-wrap:balance]">
-          Lunar Quiz &amp; Interactive Games
-        </h1>
-        <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-          Challenge your understanding with multi-tier lunar quizzes, command a simulated
-          polar landing mission, match lunar science concepts, and identify orbital photography.
-        </p>
-      </div>
-
-      {/* Mode Switcher Tabs */}
-      <div
-        role="tablist"
-        aria-label="Quiz and games selector"
-        className="flex flex-wrap gap-2 pb-4 border-b border-slate-800/80"
-      >
-        {[
-          { id: "quiz" as const, label: "Multiple-Choice Quiz", icon: HelpCircle },
-          {
-            id: "mission" as const,
-            label: `Moon Mission Challenge${completedGames.includes("mission") ? " · Done" : ""}`,
-            icon: Rocket,
-          },
-          {
-            id: "memory" as const,
-            label: `Lunar Memory Match${completedGames.includes("memory") ? " · Done" : ""}`,
-            icon: Layers,
-          },
-          {
-            id: "identify" as const,
-            label: `Identify the Feature${completedGames.includes("identify") ? " · Done" : ""}`,
-            icon: Compass,
-          },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                active
-                  ? "bg-sky-500 text-slate-950"
-                  : "bg-slate-900/80 text-slate-300 border border-slate-800 hover:border-slate-700 hover:text-white"
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* TAB 1: MULTIPLE-CHOICE QUIZ */}
-      {activeTab === "quiz" && (
-        <div className="space-y-6">
-          {/* Difficulty Selector & Progress Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-slate-800 bg-[#0b101d]/90 rounded-xl p-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-slate-400 mr-1">Difficulty:</span>
-              {(["Beginner", "Intermediate", "Advanced"] as QuizDifficulty[]).map(
-                (diff) => (
-                  <button
-                    key={diff}
-                    type="button"
-                    onClick={() => handleSelectDifficulty(diff)}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                      difficulty === diff
-                        ? "bg-sky-500/20 text-sky-300 border border-sky-400/40"
-                        : "text-slate-400 border border-slate-800 hover:text-slate-200"
-                    }`}
-                  >
-                    {diff}
-                  </button>
-                )
-              )}
+    <div className="relative z-10">
+      {/* Dark Celestial Challenge Masthead */}
+      <section className="planetarium-night border-b border-sky-200/15 py-12 sm:py-16">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+          <div className="space-y-3 max-w-3xl">
+            <div className="text-xs font-mono-tabular uppercase tracking-widest text-sky-300">
+              Wing 04 · Interactive Assessment &amp; Mini-Games
             </div>
-
-            <div className="flex items-center gap-6 text-xs font-mono-tabular">
-              <span className="text-slate-400">
-                Question:{" "}
-                <strong className="text-white">
-                  {Math.min(qIndex + 1, activeQuestions.length)} /{" "}
-                  {activeQuestions.length}
-                </strong>
-              </span>
-              <span className="text-slate-400">
-                Score: <strong className="text-sky-400">{quizScore}</strong>
-              </span>
-            </div>
+            <h1 className="font-display text-3xl sm:text-5xl font-bold lunar-text-gradient [text-wrap:balance]">
+              Lunar Quiz &amp; Interactive Games
+            </h1>
+            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+              Test your mastery across three quiz difficulty tiers, command a simulated
+              polar landing mission, pair lunar concepts, and identify orbital imagery.
+            </p>
           </div>
 
-          {/* Question or Final Results */}
-          {!quizFinished && currentQuestion ? (
-            <div className="border border-slate-800 bg-[#0b101d]/90 rounded-xl p-6 sm:p-8 space-y-6">
-              {/* Progress Bar */}
-              <div className="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-sky-400 transition-all duration-300"
-                  style={{
-                    width: `${((qIndex + (selectedOption !== null ? 1 : 0)) / activeQuestions.length) * 100}%`,
-                  }}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <div className="text-xs font-mono-tabular text-sky-400">
-                  {difficulty} · {currentQuestion.topic}
-                </div>
-                <h2 className="font-display text-xl sm:text-2xl font-semibold text-white leading-snug">
-                  {currentQuestion.question}
-                </h2>
-              </div>
-
-              {/* Answer Options */}
-              <div className="grid grid-cols-1 gap-3">
-                {currentQuestion.options.map((opt, idx) => {
-                  const isAnswered = selectedOption !== null;
-                  const isCorrect = idx === currentQuestion.correctIndex;
-                  const isPicked = idx === selectedOption;
-
-                  let buttonClasses =
-                    "border-slate-800 bg-slate-950/60 text-slate-200 hover:border-slate-600 hover:bg-slate-900/70";
-                  if (isAnswered) {
-                    if (isCorrect) {
-                      buttonClasses =
-                        "border-emerald-500/70 bg-emerald-950/40 text-emerald-100";
-                    } else if (isPicked && !isCorrect) {
-                      buttonClasses =
-                        "border-rose-500/70 bg-rose-950/40 text-rose-100";
-                    } else {
-                      buttonClasses =
-                        "border-slate-800/60 bg-slate-950/30 text-slate-500";
-                    }
-                  }
-
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      disabled={isAnswered}
-                      onClick={() => handleAnswerQuiz(idx)}
-                      className={`w-full text-left px-4 py-3.5 rounded-lg border text-sm sm:text-base transition-colors flex items-center justify-between gap-3 ${
-                        !isAnswered ? "cursor-pointer" : "cursor-default"
-                      } ${buttonClasses}`}
-                    >
-                      <span>{opt}</span>
-                      {isAnswered && isCorrect && (
-                        <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-                      )}
-                      {isAnswered && isPicked && !isCorrect && (
-                        <XCircle className="w-5 h-5 text-rose-400 shrink-0" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Immediate Educational Feedback */}
-              {selectedOption !== null && (
-                <div className="border border-slate-800 bg-slate-950/80 rounded-xl p-5 space-y-3">
-                  <div className="flex items-center gap-2">
-                    {selectedOption === currentQuestion.correctIndex ? (
-                      <>
-                        <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-                        <span className="text-sm font-semibold text-emerald-300">
-                          Correct Answer — Well Done!
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <XCircle className="w-5 h-5 text-rose-400" />
-                        <span className="text-sm font-semibold text-rose-300">
-                          Incorrect — Correct Answer:{" "}
-                          {currentQuestion.options[currentQuestion.correctIndex]}
-                        </span>
-                      </>
-                    )}
-                  </div>
-
-                  <p className="text-sm text-slate-200 leading-relaxed">
-                    {currentQuestion.explanation}
-                  </p>
-                  <p className="text-xs text-slate-400 leading-relaxed pt-1 border-t border-slate-800/80">
-                    Related Lunar Fact: {currentQuestion.relatedFact}
-                  </p>
-
-                  <div className="pt-2">
-                    <button
-                      type="button"
-                      onClick={handleNextQuestion}
-                      className="px-5 py-2.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm rounded-lg transition-colors cursor-pointer"
-                    >
-                      {qIndex + 1 < activeQuestions.length
-                        ? "Next Question"
-                        : "View Final Results"}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="border border-slate-800 bg-[#0b101d]/90 rounded-xl p-8 text-center space-y-5">
-              <div className="text-xs font-mono-tabular uppercase tracking-widest text-sky-400">
-                {difficulty} Quiz Complete
-              </div>
-              <h2 className="font-display text-3xl font-bold text-white font-mono-tabular">
-                {quizScore} / {activeQuestions.length} Correct (
-                {Math.round((quizScore / activeQuestions.length) * 100)}%)
-              </h2>
-              <p className="text-sm sm:text-base text-slate-300 max-w-xl mx-auto leading-relaxed">
-                {quizScore >= 5
-                  ? "Outstanding command of lunar science and spaceflight history. Try the next difficulty tier or command a simulated Moon landing."
-                  : quizScore >= 3
-                    ? "Solid foundation. Review the Lunar Discoveries briefings to sharpen your knowledge and aim for a perfect score."
-                    : "Great starting point. Explore the Lunar Timeline and Discoveries sections, then retake the quiz to watch your score climb."}
-              </p>
-              <div className="flex flex-wrap justify-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={restartQuiz}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm rounded-lg transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  Restart {difficulty} Quiz
-                </button>
-                {difficulty !== "Advanced" && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleSelectDifficulty(
-                        difficulty === "Beginner" ? "Intermediate" : "Advanced"
-                      )
-                    }
-                    className="px-5 py-2.5 border border-slate-700 hover:border-slate-500 text-slate-200 text-sm font-medium rounded-lg transition-colors cursor-pointer"
-                  >
-                    Try {difficulty === "Beginner" ? "Intermediate" : "Advanced"} Tier
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB 2: MOON MISSION CHALLENGE */}
-      {activeTab === "mission" && (
-        <div className="border border-slate-800 bg-[#0b101d]/90 rounded-xl p-6 sm:p-8 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800/80">
-            <div>
-              <div className="text-xs font-mono-tabular text-sky-400">
-                Simulated Lunar Expedition
-              </div>
-              <h2 className="font-display text-2xl font-bold text-white">
-                Moon Mission Challenge
-              </h2>
-            </div>
-            <div className="text-xs font-mono-tabular text-slate-400">
-              Stage {Math.min(missionStageIdx + 1, MISSION_CHALLENGE_STAGES.length)} /{" "}
-              {MISSION_CHALLENGE_STAGES.length} · Decisions Optimal: {missionCorrectCount}
-            </div>
-          </div>
-
-          {!missionFinished ? (
-            <div className="space-y-5">
-              <div className="space-y-1.5">
-                <div className="text-xs font-mono-tabular text-slate-400">
-                  Phase {currentMissionStage.stageNumber}: {currentMissionStage.phaseName} ·{" "}
-                  {currentMissionStage.altitudeOrContext}
-                </div>
-                <p className="text-base text-slate-100 leading-relaxed">
-                  {currentMissionStage.scenario}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3">
-                {currentMissionStage.choices.map((choice, idx) => {
-                  const answered = missionChoiceIdx !== null;
-                  const isPicked = missionChoiceIdx === idx;
-                  let cls =
-                    "border-slate-800 bg-slate-950/60 text-slate-200 hover:border-slate-600";
-                  if (answered) {
-                    if (choice.isCorrect) {
-                      cls = "border-emerald-500/70 bg-emerald-950/35 text-emerald-100";
-                    } else if (isPicked) {
-                      cls = "border-rose-500/70 bg-rose-950/35 text-rose-100";
-                    } else {
-                      cls = "border-slate-800/60 bg-slate-950/30 text-slate-500";
-                    }
-                  }
-                  return (
-                    <button
-                      key={choice.label}
-                      type="button"
-                      disabled={answered}
-                      onClick={() => handleMissionPick(idx)}
-                      className={`w-full text-left p-4 rounded-lg border text-sm sm:text-base transition-colors flex items-center justify-between gap-3 ${
-                        !answered ? "cursor-pointer" : "cursor-default"
-                      } ${cls}`}
-                    >
-                      <span>{choice.label}</span>
-                      {answered && choice.isCorrect && (
-                        <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-                      )}
-                      {answered && isPicked && !choice.isCorrect && (
-                        <XCircle className="w-5 h-5 text-rose-400 shrink-0" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {missionChoiceIdx !== null && (
-                <div className="border border-slate-800 bg-slate-950/80 rounded-xl p-5 space-y-3">
-                  <p className="text-sm text-slate-200 leading-relaxed">
-                    {currentMissionStage.choices[missionChoiceIdx].outcome}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleNextMissionStage}
-                    className="px-5 py-2.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm rounded-lg transition-colors cursor-pointer"
-                  >
-                    {missionStageIdx + 1 < MISSION_CHALLENGE_STAGES.length
-                      ? "Advance to Next Mission Phase"
-                      : "Complete Expedition"}
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="py-6 text-center space-y-4">
-              <div className="text-xs font-mono-tabular text-emerald-400 uppercase tracking-wider">
-                Expedition Debrief
-              </div>
-              <h3 className="font-display text-2xl sm:text-3xl font-bold text-white">
-                Touchdown &amp; Surface Operations Complete
-              </h3>
-              <p className="text-sm sm:text-base text-slate-300 max-w-xl mx-auto">
-                You made {missionCorrectCount} out of {MISSION_CHALLENGE_STAGES.length}{" "}
-                optimal engineering decisions from Trans-Lunar Injection through South Pole
-                airlock operations.
-              </p>
-              <button
-                type="button"
-                onClick={resetMission}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm rounded-lg transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" />
-                Replay Mission
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB 3: LUNAR MEMORY MATCH */}
-      {activeTab === "memory" && (
-        <div className="border border-slate-800 bg-[#0b101d]/90 rounded-xl p-6 sm:p-8 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800/80">
-            <div>
-              <div className="text-xs font-mono-tabular text-sky-400">
-                Concept Pairing Challenge
-              </div>
-              <h2 className="font-display text-2xl font-bold text-white">
-                Lunar Memory Match
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-300 mt-1">
-                Match each lunar landmark, mission, or mineral with its scientific description.
-              </p>
-            </div>
-            <div className="flex items-center gap-4 text-xs font-mono-tabular">
-              <span className="text-slate-300">
-                Pairs: {matchedPairIds.length} / {MEMORY_GAME_PAIRS.length}
-              </span>
-              <span className="text-slate-300">Moves: {movesCount}</span>
-              <button
-                type="button"
-                onClick={resetMemoryGame}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Reset
-              </button>
-            </div>
-          </div>
-
-          {matchedPairIds.length === MEMORY_GAME_PAIRS.length && (
-            <div className="border border-emerald-500/40 bg-emerald-950/30 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-sm text-emerald-200">
-                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-                <span>
-                  All 6 lunar pairs matched in{" "}
-                  <strong className="font-mono-tabular">{movesCount}</strong> moves!
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={resetMemoryGame}
-                className="px-4 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold rounded-lg cursor-pointer self-start sm:self-auto"
-              >
-                Play Again
-              </button>
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-            {deck.map((tile) => {
-              const isMatched = matchedPairIds.includes(tile.pairId);
-              const isFlipped = flippedUids.includes(tile.uid) || isMatched;
-
+          {/* Mode Switcher Tabs */}
+          <div
+            role="tablist"
+            aria-label="Quiz and games selector"
+            className="flex flex-wrap gap-2.5 pt-2"
+          >
+            {[
+              { id: "quiz" as const, label: "Multiple-Choice Quiz", icon: HelpCircle },
+              {
+                id: "mission" as const,
+                label: `Moon Mission Challenge${completedGames.includes("mission") ? " · Done" : ""}`,
+                icon: Rocket,
+              },
+              {
+                id: "memory" as const,
+                label: `Lunar Memory Match${completedGames.includes("memory") ? " · Done" : ""}`,
+                icon: Layers,
+              },
+              {
+                id: "identify" as const,
+                label: `Identify the Feature${completedGames.includes("identify") ? " · Done" : ""}`,
+                icon: Compass,
+              },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
               return (
                 <button
-                  key={tile.uid}
+                  key={tab.id}
                   type="button"
-                  onClick={() => handleFlipCard(tile)}
-                  aria-label={isFlipped ? tile.text : "Hidden lunar card"}
-                  className={`min-h-[124px] p-3.5 rounded-xl border text-left transition-colors flex flex-col justify-between cursor-pointer ${
-                    isMatched
-                      ? "border-emerald-500/50 bg-emerald-950/30 text-emerald-100"
-                      : isFlipped
-                        ? "border-sky-400/60 bg-slate-900 text-white"
-                        : "border-slate-800 bg-slate-950/80 hover:border-slate-600 text-slate-400"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-medium rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+                    active
+                      ? "bg-sky-300 text-slate-950 font-semibold shadow-sm"
+                      : "bg-white/[0.06] text-slate-200 border border-sky-200/20 hover:border-sky-300/45 hover:text-white"
                   }`}
                 >
-                  {isFlipped ? (
-                    <>
-                      <span className="text-[11px] font-mono-tabular uppercase tracking-wider text-sky-400">
-                        {tile.kind === "title" ? "Term" : "Description"}
-                      </span>
-                      <span
-                        className={`${
-                          tile.kind === "title"
-                            ? "font-display text-base font-semibold"
-                            : "text-xs leading-relaxed text-slate-200"
-                        }`}
-                      >
-                        {tile.text}
-                      </span>
-                    </>
-                  ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center text-center gap-1.5">
-                      <span className="w-6 h-6 rounded-full border border-slate-700 flex items-center justify-center text-xs font-mono-tabular text-slate-500">
-                        ?
-                      </span>
-                      <span className="text-xs text-slate-500">Reveal Card</span>
-                    </div>
-                  )}
+                  <Icon className="w-4 h-4" />
+                  {tab.label}
                 </button>
               );
             })}
           </div>
         </div>
-      )}
+      </section>
 
-      {/* TAB 4: IDENTIFY THE LUNAR FEATURE */}
-      {activeTab === "identify" && (
-        <div className="border border-slate-800 bg-[#0b101d]/90 rounded-xl p-6 sm:p-8 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800/80">
-            <div>
-              <div className="text-xs font-mono-tabular text-sky-400">
-                Visual Reconnaissance Game
-              </div>
-              <h2 className="font-display text-2xl font-bold text-white">
-                Identify the Lunar Feature
-              </h2>
-            </div>
-            <div className="text-xs font-mono-tabular text-slate-400">
-              Plate {Math.min(identIdx + 1, FEATURE_IDENTIFICATION_ITEMS.length)} /{" "}
-              {FEATURE_IDENTIFICATION_ITEMS.length} · Score: {identScore}
-            </div>
-          </div>
-
-          {!identFinished ? (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <div className="lg:col-span-5 aspect-[4/3] rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
-                {currentIdentItem.image && (
-                  <ResilientImage
-                    src={currentIdentItem.image}
-                    alt="Lunar visual identification challenge"
-                    fallbackTitle="Lunar Reconnaissance Frame"
-                  />
-                )}
-              </div>
-
-              <div className="lg:col-span-7 space-y-4">
-                <h3 className="font-display text-lg sm:text-xl font-semibold text-white">
-                  {currentIdentItem.prompt}
-                </h3>
-
-                <div className="grid grid-cols-1 gap-2.5">
-                  {currentIdentItem.options.map((opt, idx) => {
-                    const answered = identSelected !== null;
-                    const isCorrect = idx === currentIdentItem.correctIndex;
-                    const isPicked = idx === identSelected;
-
-                    let cls =
-                      "border-slate-800 bg-slate-950/60 text-slate-200 hover:border-slate-600";
-                    if (answered) {
-                      if (isCorrect) {
-                        cls =
-                          "border-emerald-500/70 bg-emerald-950/40 text-emerald-100";
-                      } else if (isPicked) {
-                        cls = "border-rose-500/70 bg-rose-950/40 text-rose-100";
-                      } else {
-                        cls = "border-slate-800/60 bg-slate-950/30 text-slate-500";
-                      }
-                    }
-
-                    return (
+      {/* Light Pearl-Moonlight Playful Game Arena */}
+      <section className="lunar-daylight py-12 sm:py-16">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          {/* TAB 1: MULTIPLE-CHOICE QUIZ */}
+          {activeTab === "quiz" && (
+            <div className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 museum-plate-light rounded-2xl p-5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-slate-500 font-medium mr-1">
+                    Difficulty:
+                  </span>
+                  {(["Beginner", "Intermediate", "Advanced"] as QuizDifficulty[]).map(
+                    (diff) => (
                       <button
-                        key={opt}
+                        key={diff}
                         type="button"
-                        disabled={answered}
-                        onClick={() => handleIdentSelect(idx)}
-                        className={`w-full text-left px-4 py-3 rounded-lg border text-sm transition-colors flex items-center justify-between gap-3 ${
-                          !answered ? "cursor-pointer" : "cursor-default"
-                        } ${cls}`}
+                        onClick={() => handleSelectDifficulty(diff)}
+                        className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                          difficulty === diff
+                            ? "bg-slate-900 text-white font-semibold"
+                            : "text-slate-700 border border-slate-300 bg-white hover:border-sky-600"
+                        }`}
                       >
-                        <span>{opt}</span>
-                        {answered && isCorrect && (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                        )}
-                        {answered && isPicked && !isCorrect && (
-                          <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
-                        )}
+                        {diff}
                       </button>
-                    );
-                  })}
+                    )
+                  )}
                 </div>
 
-                {identSelected !== null && (
-                  <div className="border border-slate-800 bg-slate-950/80 rounded-xl p-4 space-y-3">
-                    <p className="text-sm text-slate-200 leading-relaxed">
-                      {currentIdentItem.explanation}
-                    </p>
+                <div className="flex items-center gap-6 text-xs font-mono-tabular">
+                  <span className="text-slate-600">
+                    Question:{" "}
+                    <strong className="text-slate-900">
+                      {Math.min(qIndex + 1, activeQuestions.length)} /{" "}
+                      {activeQuestions.length}
+                    </strong>
+                  </span>
+                  <span className="text-slate-600">
+                    Score:{" "}
+                    <strong className="text-sky-700">{quizScore}</strong>
+                  </span>
+                </div>
+              </div>
+
+              {!quizFinished && currentQuestion ? (
+                <div className="museum-plate-ice rounded-3xl p-6 sm:p-8 space-y-6">
+                  <LunarFlightProgress
+                    progress={
+                      (qIndex + (selectedOption !== null ? 1 : 0)) /
+                      activeQuestions.length
+                    }
+                    label="Earth to Moon quiz progress"
+                  />
+
+                  <div className="space-y-2">
+                    <div className="text-xs font-mono-tabular text-sky-700 font-semibold">
+                      {difficulty} · {currentQuestion.topic}
+                    </div>
+                    <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 leading-snug">
+                      {currentQuestion.question}
+                    </h2>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3">
+                    {currentQuestion.options.map((opt, idx) => {
+                      const isAnswered = selectedOption !== null;
+                      const isCorrect = idx === currentQuestion.correctIndex;
+                      const isPicked = idx === selectedOption;
+
+                      let buttonClasses =
+                        "border-slate-200 bg-white text-slate-800 hover:border-sky-600 hover:bg-sky-50/70";
+                      if (isAnswered) {
+                        if (isCorrect) {
+                          buttonClasses =
+                            "border-emerald-600 bg-emerald-50 text-emerald-950 font-medium";
+                        } else if (isPicked && !isCorrect) {
+                          buttonClasses =
+                            "border-rose-600 bg-rose-50 text-rose-950 font-medium";
+                        } else {
+                          buttonClasses =
+                            "border-slate-200 bg-slate-100/70 text-slate-500";
+                        }
+                      }
+
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          disabled={isAnswered}
+                          onClick={() => handleAnswerQuiz(idx)}
+                          className={`w-full text-left px-5 py-4 rounded-2xl border text-sm sm:text-base transition-colors flex items-center justify-between gap-3 shadow-xs ${
+                            !isAnswered ? "cursor-pointer" : "cursor-default"
+                          } ${buttonClasses}`}
+                        >
+                          <span>{opt}</span>
+                          {isAnswered && isCorrect && (
+                            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                          )}
+                          {isAnswered && isPicked && !isCorrect && (
+                            <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {selectedOption !== null && (
+                    <div className="border border-slate-200 bg-white rounded-2xl p-5 space-y-3 shadow-sm">
+                      <div className="flex items-center gap-2">
+                        {selectedOption === currentQuestion.correctIndex ? (
+                          <>
+                            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                            <span className="text-sm font-bold text-emerald-800">
+                              Correct Answer — Well Done!
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <XCircle className="w-5 h-5 text-rose-600" />
+                            <span className="text-sm font-bold text-rose-800">
+                              Incorrect — Correct Answer:{" "}
+                              {currentQuestion.options[currentQuestion.correctIndex]}
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      <p className="text-sm text-slate-700 leading-relaxed">
+                        {currentQuestion.explanation}
+                      </p>
+                      <p className="text-xs text-slate-500 leading-relaxed pt-2 border-t border-slate-200">
+                        Related Lunar Fact: {currentQuestion.relatedFact}
+                      </p>
+
+                      <div className="pt-2">
+                        <button
+                          type="button"
+                          onClick={handleNextQuestion}
+                          className="px-5 py-2.5 bg-slate-900 hover:bg-sky-700 text-white font-semibold text-sm rounded-xl transition-colors cursor-pointer"
+                        >
+                          {qIndex + 1 < activeQuestions.length
+                            ? "Next Question"
+                            : "View Final Results"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="museum-plate-ice rounded-3xl p-8 sm:p-10 text-center space-y-5">
+                  <div className="text-xs font-mono-tabular uppercase tracking-widest text-sky-700 font-semibold">
+                    {difficulty} Quiz Complete
+                  </div>
+                  <h2 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 font-mono-tabular">
+                    {quizScore} / {activeQuestions.length} Correct (
+                    {Math.round((quizScore / activeQuestions.length) * 100)}%)
+                  </h2>
+                  <p className="text-sm sm:text-base text-slate-600 max-w-xl mx-auto leading-relaxed">
+                    {quizScore >= 5
+                      ? "Outstanding command of lunar science and spaceflight history. Try the next difficulty tier or command a simulated Moon landing."
+                      : quizScore >= 3
+                        ? "Solid foundation. Review the Lunar Discoveries briefings to sharpen your knowledge and aim for a perfect score."
+                        : "Great starting point. Explore the Lunar Timeline and Discoveries sections, then retake the quiz to watch your score climb."}
+                  </p>
+                  <div className="flex flex-wrap justify-center gap-3 pt-2">
                     <button
                       type="button"
-                      onClick={handleIdentNext}
-                      className="px-4 py-2 bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm rounded-lg cursor-pointer"
+                      onClick={restartQuiz}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-sky-700 text-white font-semibold text-sm rounded-xl transition-colors cursor-pointer"
                     >
-                      {identIdx + 1 < FEATURE_IDENTIFICATION_ITEMS.length
-                        ? "Next Photograph"
-                        : "Finish Challenge"}
+                      <RotateCcw className="w-4 h-4" />
+                      Restart {difficulty} Quiz
                     </button>
+                    {difficulty !== "Advanced" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleSelectDifficulty(
+                            difficulty === "Beginner" ? "Intermediate" : "Advanced"
+                          )
+                        }
+                        className="px-5 py-2.5 border border-slate-300 bg-white hover:border-sky-600 text-slate-800 text-sm font-semibold rounded-xl transition-colors cursor-pointer"
+                      >
+                        Try {difficulty === "Beginner" ? "Intermediate" : "Advanced"} Tier
+                      </button>
+                    )}
                   </div>
-                )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: MOON MISSION CHALLENGE */}
+          {activeTab === "mission" && (
+            <div className="museum-plate-ice rounded-3xl p-6 sm:p-8 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
+                <div>
+                  <div className="text-xs font-mono-tabular text-sky-700 font-semibold">
+                    Simulated Lunar Expedition
+                  </div>
+                  <h2 className="font-display text-2xl font-bold text-slate-900">
+                    Moon Mission Challenge
+                  </h2>
+                </div>
+                <div className="text-xs font-mono-tabular text-slate-600">
+                  Stage{" "}
+                  {Math.min(missionStageIdx + 1, MISSION_CHALLENGE_STAGES.length)} /{" "}
+                  {MISSION_CHALLENGE_STAGES.length} · Optimal: {missionCorrectCount}
+                </div>
+              </div>
+
+              {!missionFinished ? (
+                <div className="space-y-5">
+                  <LunarFlightProgress
+                    progress={
+                      (missionStageIdx + (missionChoiceIdx !== null ? 1 : 0)) /
+                      MISSION_CHALLENGE_STAGES.length
+                    }
+                    label="Moon mission flight trajectory"
+                  />
+
+                  <div className="space-y-1.5">
+                    <div className="text-xs font-mono-tabular text-indigo-700 font-semibold">
+                      Phase {currentMissionStage.stageNumber}:{" "}
+                      {currentMissionStage.phaseName} ·{" "}
+                      {currentMissionStage.altitudeOrContext}
+                    </div>
+                    <p className="text-base sm:text-lg text-slate-900 font-medium leading-relaxed">
+                      {currentMissionStage.scenario}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3">
+                    {currentMissionStage.choices.map((choice, idx) => {
+                      const answered = missionChoiceIdx !== null;
+                      const isPicked = missionChoiceIdx === idx;
+                      let cls =
+                        "border-slate-200 bg-white text-slate-800 hover:border-sky-600";
+                      if (answered) {
+                        if (choice.isCorrect) {
+                          cls =
+                            "border-emerald-600 bg-emerald-50 text-emerald-950 font-medium";
+                        } else if (isPicked) {
+                          cls =
+                            "border-rose-600 bg-rose-50 text-rose-950 font-medium";
+                        } else {
+                          cls =
+                            "border-slate-200 bg-slate-100/70 text-slate-500";
+                        }
+                      }
+                      return (
+                        <button
+                          key={choice.label}
+                          type="button"
+                          disabled={answered}
+                          onClick={() => handleMissionPick(idx)}
+                          className={`w-full text-left p-4 rounded-2xl border text-sm sm:text-base transition-colors flex items-center justify-between gap-3 ${
+                            !answered ? "cursor-pointer" : "cursor-default"
+                          } ${cls}`}
+                        >
+                          <span>{choice.label}</span>
+                          {answered && choice.isCorrect && (
+                            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                          )}
+                          {answered && isPicked && !choice.isCorrect && (
+                            <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {missionChoiceIdx !== null && (
+                    <div className="border border-slate-200 bg-white rounded-2xl p-5 space-y-3">
+                      <p className="text-sm text-slate-700 leading-relaxed">
+                        {currentMissionStage.choices[missionChoiceIdx].outcome}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleNextMissionStage}
+                        className="px-5 py-2.5 bg-slate-900 hover:bg-sky-700 text-white font-semibold text-sm rounded-xl transition-colors cursor-pointer"
+                      >
+                        {missionStageIdx + 1 < MISSION_CHALLENGE_STAGES.length
+                          ? "Advance to Next Mission Phase"
+                          : "Complete Expedition"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="py-6 text-center space-y-4">
+                  <div className="text-xs font-mono-tabular text-emerald-700 font-semibold uppercase tracking-wider">
+                    Expedition Debrief
+                  </div>
+                  <h3 className="font-display text-2xl sm:text-3xl font-bold text-slate-900">
+                    Touchdown &amp; Surface Operations Complete
+                  </h3>
+                  <p className="text-sm sm:text-base text-slate-600 max-w-xl mx-auto">
+                    You made {missionCorrectCount} out of{" "}
+                    {MISSION_CHALLENGE_STAGES.length} optimal engineering decisions from
+                    Trans-Lunar Injection through South Pole airlock operations.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={resetMission}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-sky-700 text-white font-semibold text-sm rounded-xl transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    Replay Mission
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: LUNAR MEMORY MATCH */}
+          {activeTab === "memory" && (
+            <div className="museum-plate-ice rounded-3xl p-6 sm:p-8 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+                <div>
+                  <div className="text-xs font-mono-tabular text-sky-700 font-semibold">
+                    Concept Pairing Challenge
+                  </div>
+                  <h2 className="font-display text-2xl font-bold text-slate-900">
+                    Lunar Memory Match
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                    Match each lunar landmark, mission, or mineral with its scientific
+                    description.
+                  </p>
+                </div>
+                <div className="flex items-center gap-4 text-xs font-mono-tabular">
+                  <span className="text-slate-700">
+                    Pairs: {matchedPairIds.length} / {MEMORY_GAME_PAIRS.length}
+                  </span>
+                  <span className="text-slate-700">Moves: {movesCount}</span>
+                  <button
+                    type="button"
+                    onClick={resetMemoryGame}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-800 hover:border-sky-600 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Reset
+                  </button>
+                </div>
+              </div>
+
+              {matchedPairIds.length === MEMORY_GAME_PAIRS.length && (
+                <div className="border border-emerald-500/40 bg-emerald-50 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-sm text-emerald-900 font-medium">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                    <span>
+                      All 6 lunar pairs matched in{" "}
+                      <strong className="font-mono-tabular">{movesCount}</strong> moves!
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={resetMemoryGame}
+                    className="px-4 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg cursor-pointer self-start sm:self-auto"
+                  >
+                    Play Again
+                  </button>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
+                {deck.map((tile) => {
+                  const isMatched = matchedPairIds.includes(tile.pairId);
+                  const isFlipped = flippedUids.includes(tile.uid) || isMatched;
+
+                  return (
+                    <button
+                      key={tile.uid}
+                      type="button"
+                      onClick={() => handleFlipCard(tile)}
+                      aria-label={isFlipped ? tile.text : "Hidden lunar card"}
+                      className={`min-h-[132px] p-4 rounded-2xl border text-left transition-all flex flex-col justify-between cursor-pointer shadow-xs ${
+                        isMatched
+                          ? "border-emerald-500 bg-emerald-50 text-emerald-950"
+                          : isFlipped
+                            ? "border-sky-600 bg-white text-slate-900 shadow-md"
+                            : "border-slate-800 bg-gradient-to-br from-[#0b1636] to-[#172554] hover:border-sky-400 text-sky-100"
+                      }`}
+                    >
+                      {isFlipped ? (
+                        <>
+                          <span className="text-[11px] font-mono-tabular uppercase tracking-wider text-sky-700 font-semibold">
+                            {tile.kind === "title" ? "Term" : "Description"}
+                          </span>
+                          <span
+                            className={`${
+                              tile.kind === "title"
+                                ? "font-display text-base font-bold"
+                                : "text-xs leading-relaxed text-slate-700"
+                            }`}
+                          >
+                            {tile.text}
+                          </span>
+                        </>
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center text-center gap-2">
+                          <span className="w-8 h-8 rounded-full border border-sky-300/40 bg-sky-400/15 flex items-center justify-center text-xs font-mono-tabular text-sky-200">
+                            ?
+                          </span>
+                          <span className="text-xs text-sky-100/90 font-medium">
+                            Reveal Card
+                          </span>
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
-          ) : (
-            <div className="py-6 text-center space-y-4">
-              <h3 className="font-display text-2xl sm:text-3xl font-bold text-white font-mono-tabular">
-                Score: {identScore} / {FEATURE_IDENTIFICATION_ITEMS.length}
-              </h3>
-              <p className="text-sm text-slate-300 max-w-lg mx-auto">
-                Visual reconnaissance complete. Visit the Lunar Gallery anytime to study
-                more orbital and specimen details.
-              </p>
-              <button
-                type="button"
-                onClick={resetIdentGame}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm rounded-lg cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" />
-                Play Again
-              </button>
+          )}
+
+          {/* TAB 4: IDENTIFY THE LUNAR FEATURE */}
+          {activeTab === "identify" && (
+            <div className="museum-plate-ice rounded-3xl p-6 sm:p-8 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
+                <div>
+                  <div className="text-xs font-mono-tabular text-sky-700 font-semibold">
+                    Visual Reconnaissance Game
+                  </div>
+                  <h2 className="font-display text-2xl font-bold text-slate-900">
+                    Identify the Lunar Feature
+                  </h2>
+                </div>
+                <div className="text-xs font-mono-tabular text-slate-600">
+                  Plate {Math.min(identIdx + 1, FEATURE_IDENTIFICATION_ITEMS.length)}{" "}
+                  / {FEATURE_IDENTIFICATION_ITEMS.length} · Score: {identScore}
+                </div>
+              </div>
+
+              {!identFinished ? (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                  <div className="lg:col-span-5 aspect-[4/3] rounded-2xl overflow-hidden border border-slate-300 bg-slate-950 shadow-sm">
+                    {currentIdentItem.image && (
+                      <ResilientImage
+                        src={currentIdentItem.image}
+                        alt="Lunar visual identification challenge"
+                        fallbackTitle="Lunar Reconnaissance Frame"
+                      />
+                    )}
+                  </div>
+
+                  <div className="lg:col-span-7 space-y-4">
+                    <h3 className="font-display text-lg sm:text-xl font-bold text-slate-900">
+                      {currentIdentItem.prompt}
+                    </h3>
+
+                    <div className="grid grid-cols-1 gap-2.5">
+                      {currentIdentItem.options.map((opt, idx) => {
+                        const answered = identSelected !== null;
+                        const isCorrect = idx === currentIdentItem.correctIndex;
+                        const isPicked = idx === identSelected;
+
+                        let cls =
+                          "border-slate-200 bg-white text-slate-800 hover:border-sky-600";
+                        if (answered) {
+                          if (isCorrect) {
+                            cls =
+                              "border-emerald-600 bg-emerald-50 text-emerald-950 font-medium";
+                          } else if (isPicked) {
+                            cls =
+                              "border-rose-600 bg-rose-50 text-rose-950 font-medium";
+                          } else {
+                            cls =
+                              "border-slate-200 bg-slate-100/70 text-slate-500";
+                          }
+                        }
+
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            disabled={answered}
+                            onClick={() => handleIdentSelect(idx)}
+                            className={`w-full text-left px-4 py-3.5 rounded-2xl border text-sm transition-colors flex items-center justify-between gap-3 ${
+                              !answered ? "cursor-pointer" : "cursor-default"
+                            } ${cls}`}
+                          >
+                            <span>{opt}</span>
+                            {answered && isCorrect && (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                            )}
+                            {answered && isPicked && !isCorrect && (
+                              <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {identSelected !== null && (
+                      <div className="border border-slate-200 bg-white rounded-2xl p-4 space-y-3">
+                        <p className="text-sm text-slate-700 leading-relaxed">
+                          {currentIdentItem.explanation}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={handleIdentNext}
+                          className="px-4 py-2 bg-slate-900 hover:bg-sky-700 text-white font-semibold text-sm rounded-xl cursor-pointer"
+                        >
+                          {identIdx + 1 < FEATURE_IDENTIFICATION_ITEMS.length
+                            ? "Next Photograph"
+                            : "Finish Challenge"}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="py-6 text-center space-y-4">
+                  <h3 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 font-mono-tabular">
+                    Score: {identScore} / {FEATURE_IDENTIFICATION_ITEMS.length}
+                  </h3>
+                  <p className="text-sm text-slate-600 max-w-lg mx-auto">
+                    Visual reconnaissance complete. Visit the Lunar Gallery anytime to
+                    study more orbital and specimen details.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={resetIdentGame}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-sky-700 text-white font-semibold text-sm rounded-xl cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    Play Again
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Continue Voyage CTA */}
+          {onNavigate && (
+            <div className="pt-8 border-t border-slate-300/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="text-sm sm:text-base text-slate-700">
+                Have deeper lunar questions? Ask LUNA by voice or text, or inspect your
+                explorer badges.
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => onNavigate("assistant")}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-sky-700 text-white font-semibold text-sm rounded-xl transition-colors cursor-pointer"
+                >
+                  Ask LUNA Assistant
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate("progress")}
+                  className="px-4 py-2.5 border border-slate-300 bg-white text-slate-800 hover:border-sky-600 rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  View Progress
+                </button>
+              </div>
             </div>
           )}
         </div>
-      )}
-    </section>
+      </section>
+    </div>
   );
 };

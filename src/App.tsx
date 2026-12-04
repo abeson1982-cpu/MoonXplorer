@@ -8,6 +8,7 @@ import { ProgressView } from "./components/ProgressView";
 import { QuizGamesView } from "./components/QuizGamesView";
 import { StarfieldBackground } from "./components/StarfieldBackground";
 import { TimelineView } from "./components/TimelineView";
+import { useLunaAssistant } from "./hooks/useLunaAssistant";
 import { useProgress } from "./hooks/useProgress";
 import type { SectionId } from "./types";
 
@@ -29,6 +30,8 @@ export default function App() {
     resetProgress,
   } = useProgress();
 
+  const luna = useLunaAssistant(incrementAssistantQuestions);
+
   const handleNavigate = (section: SectionId) => {
     setActiveSection(section);
     markSectionVisited(section);
@@ -40,7 +43,7 @@ export default function App() {
   }, [activeSection, markSectionVisited]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#06080f] text-slate-100 relative overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-[#040817] text-slate-100 relative overflow-x-hidden">
       <StarfieldBackground />
 
       <Navbar activeSection={activeSection} onNavigate={handleNavigate} />
@@ -50,6 +53,7 @@ export default function App() {
           <HomeView
             onNavigate={handleNavigate}
             overallProgressPercent={overallPercent}
+            luna={luna}
           />
         )}
 
@@ -57,6 +61,7 @@ export default function App() {
           <TimelineView
             exploredIds={progress.timelineExploredIds}
             onExploreEvent={markTimelineExplored}
+            onNavigate={handleNavigate}
           />
         )}
 
@@ -64,22 +69,24 @@ export default function App() {
           <DiscoveriesView
             factsViewedCount={progress.factsViewedCount}
             onFactViewed={incrementFactsViewed}
+            onNavigate={handleNavigate}
           />
         )}
 
-        {activeSection === "gallery" && <GalleryView />}
+        {activeSection === "gallery" && (
+          <GalleryView onNavigate={handleNavigate} />
+        )}
 
         {activeSection === "quiz" && (
           <QuizGamesView
             completedGames={progress.completedGames}
             onRecordQuiz={recordQuizAttempt}
             onCompleteGame={markGameCompleted}
+            onNavigate={handleNavigate}
           />
         )}
 
-        {activeSection === "assistant" && (
-          <AssistantView onQuestionAsked={incrementAssistantQuestions} />
-        )}
+        {activeSection === "assistant" && <AssistantView luna={luna} />}
 
         {activeSection === "progress" && (
           <ProgressView
@@ -95,15 +102,15 @@ export default function App() {
         )}
       </main>
 
-      <footer className="relative z-10 border-t border-slate-800/80 bg-[#05070e]/90">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+      <footer className="relative z-10 border-t border-sky-200/15 bg-[#040817]/95 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <div>
-            <span className="font-display font-semibold text-slate-200">
+            <span className="font-display font-semibold text-sky-200">
               MoonXplorer
             </span>{" "}
             · Explore the Moon. Discover the Unknown.
           </div>
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-5">
             {(
               [
                 ["timeline", "Timeline"],
@@ -118,7 +125,7 @@ export default function App() {
                 key={id}
                 type="button"
                 onClick={() => handleNavigate(id)}
-                className="hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                className="hover:text-sky-200 transition-colors cursor-pointer whitespace-nowrap"
               >
                 {label}
               </button>
